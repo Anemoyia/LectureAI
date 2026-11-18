@@ -1,24 +1,43 @@
-from pathlib import Path
-from video_processing import get_video_duration, extract_audio
+from transcript_search import (
+    load_transcript,
+    get_segments_in_range,
+    format_segments
+)
+
+from llm import ask_model
 
 
 def main():
-    video_path = Path("data/input/test3.mp4")
-    audio_path = Path("data/output/test3.wav")
+    transcript = load_transcript(
+        "data/output/transkrypcja.json"
+    )
 
-    if not video_path.is_file():
-        print("Nie znaleziono pliku:", video_path)
+    start = 4
+    end = 11
+
+    fragments = get_segments_in_range(
+        transcript, start, end
+    )
+
+    if not fragments:
+        print("Brak wypowiedzi w podanym przedziale.")
         return
 
-    audio_path.parent.mkdir(parents=True, exist_ok=True)
+    context = format_segments(fragments)
 
-    duration = get_video_duration(video_path)
+    print("Znaleziony fragment:")
+    print(context)
 
-    print(f"Dlugosc nagrania: {duration:.2f} sekund")
+    question = (
+        "Wyjaśnij dokładnie, o czym mówił wykładowca. "
+        "Wytłumacz użyte pojęcia."
+    )
 
-    extract_audio(video_path, audio_path)
+    print("\nGenerowanie odpowiedzi...\n")
 
-    print("Zapisano dzwiek:", audio_path)
+    answer = ask_model(question, context)
+
+    print(answer)
 
 
 if __name__ == "__main__":
