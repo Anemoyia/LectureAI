@@ -1,35 +1,21 @@
 
 from ollama import chat
 
-MODEL_NAME = "gemma3:4b"
+
+MODELS = {
+    "1": "gemma3:4b",
+    "2": "qwen3.5:4b",
+    "3": "medgemma1.5:4b"
+}
 
 
-def ask_model(question, context):
+def ask_model(messages, model_name):
     response = chat(
-        model=MODEL_NAME,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "Jesteś asystentem pomagającym w nauce medycyny. "
-                    "Odpowiadaj po polsku, jasno i zrozumiale. "
-                    "Odpowiadaj na podstawie dostarczonej transkrypcji. "
-                    "Jeśli jakiejś informacji nie ma w transkrypcji, "
-                    "wyraźnie to zaznacz. "
-                    "Nie wymyślaj wypowiedzi wykładowcy."
-                )
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"TRANSKRYPCJA:\n{context}\n\n"
-                    f"PYTANIE:\n{question}"
-                )
-            }
-        ],
+        model=model_name,
+        messages=messages,
         options={
             "temperature": 0.2,
-            "num_predict": 350
+            "num_predict": 700
         }
     )
 

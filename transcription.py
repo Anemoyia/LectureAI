@@ -1,11 +1,19 @@
-
-from faster_whisper import WhisperModel
-from pathlib import Path
 import json
+from pathlib import Path
+from faster_whisper import WhisperModel
 
-transcript = []
 
 def transcribe_audio(audio_path, output_path):
+    audio_path = Path(audio_path)
+    output_path = Path(output_path)
+
+    if not audio_path.is_file():
+        raise FileNotFoundError(
+            f"Nie znaleziono pliku audio: {audio_path}"
+        )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
     print("Ladowanie modelu Whisper...")
 
     model = WhisperModel(
@@ -22,27 +30,30 @@ def transcribe_audio(audio_path, output_path):
         beam_size=5
     )
 
+    transcript = []
+
+    for segment in segments:
+        transcript.append({
+            "start": segment.start,
+            "end": segment.end,
+            "text": segment.text.strip()
+        })
+
     with open(output_path, "w", encoding="utf-8") as file:
-        for segment in segments:
-            start = segment.start
-            text = segment.text.strip()
+        json.dump(
+            transcript,
+            file,
+            ensure_ascii=False,
+            indent=4
+        )
 
-            transcript.append({
-                "start": segment.start,
-                "end": segment.end,
-                "text": segment.text.strip()
-            })
-
-            minutes = int(start // 60)
-            seconds = int(start % 60)
-
-        with open("data/output/transkrypcja.json", "w", encoding="utf-8") as f:
-            json.dump(transcript, f, ensure_ascii=False, indent=4)
     print("Transkrypcja zakonczona!")
+
+    return output_path
 
 
 if __name__ == "__main__":
-    audio = Path("data/output/test3.wav")
-    output = Path("data/output/transkrypcja3.txt")
-
-    transcribe_audio(audio, output)
+    transcribe_audio(
+        "data/output/test3.wav",
+        "data/output/transkrypcja.json"
+    )
