@@ -1,4 +1,3 @@
-
 from ollama import chat
 
 
@@ -9,14 +8,33 @@ MODELS = {
 }
 
 
-def ask_model(messages, model_name):
+def ask_model(messages, model_name, num_ctx=8192, num_predict=1024):
     response = chat(
         model=model_name,
         messages=messages,
         options={
             "temperature": 0.2,
-            "num_predict": 700
+            "num_ctx": num_ctx,
+            "num_predict": num_predict
         }
     )
 
     return response.message.content
+
+
+def stream_model(messages, model_name, num_ctx=8192, num_predict=1024):
+    stream = chat(
+        model=model_name,
+        messages=messages,
+        stream=True,
+        options={
+            "temperature": 0.2,
+            "num_ctx": num_ctx,
+            "num_predict": num_predict
+        }
+    )
+
+    for chunk in stream:
+        content = chunk.message.content
+        if content:
+            yield content

@@ -1,4 +1,5 @@
-
+import hashlib
+import re
 from pathlib import Path
 
 from video_processing import extract_audio
@@ -8,7 +9,20 @@ from transcript_search import (
     get_segments_in_range,
     format_segments
 )
-from llm import ask_model, MODELS
+from llm import stream_model, MODELS
+
+
+def get_file_hash(file_path, chunk_size=1024 * 1024):
+    sha256 = hashlib.sha256()
+    with open(file_path, "rb") as file:
+        while chunk := file.read(chunk_size):
+            sha256.update(chunk)
+    return sha256.hexdigest()[:12]
+
+
+def sanitize_stem(path):
+    name = re.sub(r"[^\w-]+", "_", Path(path).stem).strip("_")
+    return name or "wyklad"
 
 
 def prepare_transcript():
@@ -31,21 +45,25 @@ def prepare_transcript():
         output_dir = Path("data/output")
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        audio_path = output_dir / f"{video_path.stem}.wav"
-        json_path = output_dir / f"{video_path.stem}.json"
+        base_name = f"{sanitize_stem(video_path)}_{get_file_hash(video_path)}"
+        audio_path = output_dir / f"{base_name}.wav"
+        json_path = output_dir / f"{base_name}.json"
 
         if json_path.exists():
             print("Transkrypcja juz istnieje.")
-            reuse = input("Uzyc istniejacej? (t/n): ").lower()
+            reuse = input("Uzyc istniejacej? (t/n): ").strip().lower()
 
             if reuse == "t":
                 return json_path
 
-        print("\nWyodrebnianie dzwieku...")
-        extract_audio(video_path, audio_path)
+        try:
+            print("\nWyodrebnianie dzwieku...")
+            extract_audio(video_path, audio_path)
 
-        print("\nTworzenie transkrypcji...")
-        transcribe_audio(audio_path, json_path)
+            print("\nTworzenie transkrypcji...")
+            transcribe_audio(audio_path, json_path)
+        finally:
+            audio_path.unlink(missing_ok=True)
 
         return json_path
 
@@ -111,17 +129,12 @@ def start_chat(transcript):
             "content": (
                 "Jestes asystentem edukacyjnym. "
                 "Odpowiadaj po polsku, jasno i zrozumiale. "
-                "Korzystaj z dostarczonej transkrypcji. "
-                "Oddzielaj informacje z wykladu od "
-                "wlasnych dodatkowych wyjasnien. "
-                "Nie przypisuj wykladowcy informacji, "
-                "ktorych nie ma w transkrypcji. "
-                "Uwzgledniaj historie rozmowy."
+                "Korzystaj z ponizszej transkrypcji wykladu. "
+                "Oddzielaj informacje z wykladu od wlasnych dodatkowych wyjasnien. "
+                "Nie przypisuj wykladowcy informacji, ktorych nie ma w transkrypcji. "
+                "Uwzgledniaj historie rozmowy.\n\n"
+                f"TRANSKRYPCJA:\n{context}"
             )
-        },
-        {
-            "role": "user",
-            "content": f"TRANSKRYPCJA:\n{context}"
         }
     ]
 
@@ -142,20 +155,22 @@ def start_chat(transcript):
             "content": question
         })
 
-        print("\nLectureAI generuje odpowiedz...\n")
+        print("\nModel: ", end="", flush=True)
+        answer_parts = []
 
         try:
-            answer = ask_model(messages, model_name)
+            for chunk in stream_model(messages, model_name):
+                print(chunk, end="", flush=True)
+                answer_parts.append(chunk)
+            print("\n")
         except Exception as error:
             messages.pop()
-            print(f"Blad modelu: {error}")
+            print(f"\nBlad modelu: {error}\n")
             continue
-
-        print(f"LectureAI: {answer}\n")
 
         messages.append({
             "role": "assistant",
-            "content": answer
+            "content": "".join(answer_parts)
         })
 
 
