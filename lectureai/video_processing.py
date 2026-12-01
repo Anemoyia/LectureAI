@@ -1,8 +1,15 @@
 import subprocess
 from pathlib import Path
 
+def run_tool(args, **kwargs):
+    try:
+        return subprocess.run(args, encoding="utf-8", errors="replace", **kwargs)
+    except FileNotFoundError as error:
+        raise RuntimeError(f"Program {args[0]} jest niedostępny w PATH.") from error
+
+
 def get_video_duration(video_path):
-    result = subprocess.run(
+    result = run_tool(
         [
             "ffprobe",
             "-v", "error",
@@ -27,7 +34,7 @@ def extract_audio(video_path, output_path):
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
-        subprocess.run(
+        run_tool(
             [
                 "ffmpeg",
                 "-y",

@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 import re
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
@@ -14,8 +15,24 @@ OUTPUT_DIR = DATA_DIR / "output"
 INDEX_DIR = DATA_DIR / "indexes"
 
 
+def hash_stream(stream):
+    position = stream.tell()
+    digest = hashlib.sha256()
+    try:
+        stream.seek(0)
+        while block := stream.read(1024 * 1024):
+            digest.update(block)
+    finally:
+        stream.seek(position)
+    return digest.hexdigest()[:12]
+
+
 def lecture_paths(filename, file_hash):
     name = re.sub(r"[^\w-]+", "_", Path(filename).stem).strip("_")
+    if len(name) > 100:
+        old = f"{name}_{file_hash}"
+        if not (INPUT_DIR / f"{old}.mp4").is_file() and not (OUTPUT_DIR / f"{old}.json").is_file():
+            name = name[:100]
     stem = f"{name or 'wyklad'}_{file_hash}"
     return INPUT_DIR / f"{stem}.mp4", OUTPUT_DIR / f"{stem}.json"
 
@@ -38,6 +55,8 @@ def save_video(destination, write_video):
 
 
 def process_video(video_path, json_path, *, get_model=None, progress_callback=None, status=print):
+    json_path = Path(json_path)
+    json_path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=json_path.parent, prefix="audio-") as directory:
         audio_path = Path(directory) / "lecture.wav"
         status("Wyodrębnianie dźwięku...")

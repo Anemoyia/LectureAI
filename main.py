@@ -1,21 +1,12 @@
-import hashlib
 from pathlib import Path
 from shutil import copyfileobj
 
 from filelock import Timeout
 
-from lectureai.storage import lecture_lock, lecture_paths, process_video, save_video
+from lectureai.storage import hash_stream, lecture_lock, lecture_paths, process_video, save_video
 from lectureai.chat import start_conversation, stream_answer
 from lectureai.llm import MODELS
 from lectureai.transcript_search import load_transcript
-
-
-def get_file_hash(file_path, chunk_size=1024 * 1024):
-    sha256 = hashlib.sha256()
-    with open(file_path, "rb") as file:
-        while chunk := file.read(chunk_size):
-            sha256.update(chunk)
-    return sha256.hexdigest()[:12]
 
 
 def prepare_transcript():
@@ -39,7 +30,8 @@ def prepare_transcript():
             print("Wybierz plik MP4.")
             return None
 
-        saved_path, json_path = lecture_paths(video_path.name, get_file_hash(video_path))
+        with video_path.open('rb') as source:
+            saved_path, json_path = lecture_paths(video_path.name, hash_stream(source))
         with lecture_lock(json_path):
             reuse = False
             if json_path.is_file():
@@ -50,11 +42,11 @@ def prepare_transcript():
                 else:
                     reuse = input("Użyć istniejącej transkrypcji? (t/n): ").strip().lower() == "t"
 
-            if not reuse:
-                process_video(video_path, json_path)
             if not saved_path.is_file():
                 with video_path.open("rb") as source:
                     save_video(saved_path, lambda destination: copyfileobj(source, destination))
+            if not reuse:
+                process_video(saved_path, json_path)
 
         return json_path
 
@@ -145,4 +137,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (KeyboardInterrupt, EOFError):
+        print("\nZakończono.")
