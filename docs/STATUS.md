@@ -1,5 +1,7 @@
 # Stan projektu
 
+Streamlit przechowuje indeks i embeddingi pytań w ograniczonej pamięci podręcznej oraz umożliwia ponowną transkrypcję z biblioteki. MedGemma pokazuje odpowiedź po zakończeniu generowania. Opcjonalny lokalny tokenizer modelu umieść w `models/<nazwa_tag>/tokenizer.json`, np. `models/medgemma1.5_4b/tokenizer.json`. Licznik dodaje rezerwę na szablon rozmowy. Bez zgodnego tokenizera aplikacja zachowuje ostrożne oszacowanie bajtowe.
+
 | Funkcja | Ścieżka w kodzie | Test z nagraniem lub modelem |
 |---|---|---|
 | MP4, ekstrakcja WAV, polska transkrypcja i zapis JSON | CLI i Streamlit | Oczekuje |

@@ -1,3 +1,5 @@
+import re
+
 from ollama import chat
 
 
@@ -12,6 +14,15 @@ MODELS = {
 }
 
 
+def final_medgemma_answer(content):
+    # A missing closing marker means the model ran out of output tokens.
+    cleaned = re.sub(r"<unused94>.*?(?:<unused95>|$)|<think>.*?(?:</think>|$)",
+                     "", content, flags=re.DOTALL | re.IGNORECASE).strip()
+    if not cleaned:
+        raise ValueError("Model nie zwrócił końcowej odpowiedzi. Skróć pytanie lub wybierz inny model.")
+    return cleaned
+
+
 def ask_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPUT):
     response = chat(
         model=model_name,
@@ -23,7 +34,8 @@ def ask_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPU
         }
     )
 
-    return response.message.content
+    content = response.message.content or ""
+    return final_medgemma_answer(content) if model_name.startswith("medgemma") else content
 
 
 def stream_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPUT):
@@ -37,6 +49,11 @@ def stream_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OU
             "num_predict": num_predict
         }
     )
+
+    if model_name.startswith("medgemma"):
+        content = "".join(chunk.message.content or "" for chunk in stream)
+        yield final_medgemma_answer(content)
+        return
 
     for chunk in stream:
         content = chunk.message.content
