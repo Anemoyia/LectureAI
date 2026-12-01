@@ -1,3 +1,4 @@
+from math import isfinite
 import subprocess
 from pathlib import Path
 
@@ -9,20 +10,29 @@ def run_tool(args, **kwargs):
 
 
 def get_video_duration(video_path):
-    result = run_tool(
-        [
-            "ffprobe",
-            "-v", "error",
-            "-show_entries", "format=duration",
-            "-of", "default=noprint_wrappers=1:nokey=1",
-            str(video_path)
-        ],
-        capture_output=True,
-        text=True,
-        check=True
-    )
+    if not Path(video_path).is_file():
+        raise FileNotFoundError(f"Nie znaleziono pliku wideo: {video_path}")
+    try:
+        result = run_tool(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(video_path)
+            ],
+            capture_output=True,
+            text=True,
+            check=True
+        )
 
-    return float(result.stdout.strip())
+        duration = float(result.stdout.strip())
+        if not isfinite(duration) or duration < 0:
+            raise ValueError
+        return duration
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise RuntimeError(f"ffprobe nie odczytał czasu trwania pliku {video_path}.") from error
+
 
 def extract_audio(video_path, output_path):
     video_path = Path(video_path)
@@ -51,4 +61,4 @@ def extract_audio(video_path, output_path):
         )
     except subprocess.CalledProcessError as error:
         details = error.stderr.strip() or str(error)
-        raise RuntimeError(f"Blad ffmpeg podczas wyodrebniania audio: {details}") from error
+        raise RuntimeError(f"Błąd ffmpeg podczas wyodrębniania audio: {details}") from error

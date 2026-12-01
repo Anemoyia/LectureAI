@@ -1,13 +1,13 @@
 # Architektura
 
-Streamlit (`app.py`) obsługuje bibliotekę, odtwarzacz i wyszukiwanie. CLI (`main.py`) przyjmuje MP4 lub istniejący JSON i przekazuje wybrany zakres transkrypcji do czatu Ollama.
+Streamlit (`app.py`) obsługuje bibliotekę, odtwarzacz, wyszukiwanie i czat o wybranym zakresie. CLI (`main.py`) przyjmuje MP4 lub istniejący JSON i przekazuje wybrany zakres transkrypcji do czatu Ollama.
 
 | Moduł | Rola |
 |---|---|
 | `storage` | Ścieżki względem repozytorium, blokada na wykład, zapis MP4 i roboczy WAV. |
 | `video_processing` | FFmpeg wyodrębnia mono WAV 16 kHz. Osobna funkcja używa ffprobe do pomiaru długości. |
-| `transcription` | faster-whisper na CPU w int8 tworzy polską transkrypcję i publikuje JSON przez zastąpienie pliku docelowego. |
-| `transcript_search` | Waliduje JSON, wybiera segmenty zachodzące na zakres i je formatuje. |
+| `transcription` | faster-whisper (domyślnie CPU i int8, konfiguracja przez LECTUREAI_DEVICE i LECTUREAI_COMPUTE_TYPE) tworzy polską transkrypcję i publikuje JSON przez zastąpienie pliku docelowego. |
+| `transcript_search` | Waliduje JSON, wybiera segmenty zachodzące na zakres i je formatuje. Udostępnia też wyszukiwanie tekstowe i formatowanie czasu. |
 | `semantic_search` | Grupuje segmenty, pobiera wektory z Ollama i oblicza podobieństwo kosinusowe przez NumPy. |
 | `chat` | Wybiera zakres, przygotowuje kontekst i zapisuje zakończone tury w obu interfejsach. |
 | `llm` | Strumieniuje odpowiedź z Ollama. |

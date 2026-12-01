@@ -11,15 +11,15 @@ from lectureai.transcript_search import load_transcript
 
 def prepare_transcript():
     print("\n========== WYKLADY ==========")
-    print("1. Dodaj nowy wyklad MP4")
-    print("2. Otworz istniejaca transkrypcje")
-    print("3. Wyjdz")
+    print("1. Dodaj nowy wykład MP4")
+    print("2. Otworz istniejącą transkrypcję")
+    print("3. Wyjdź")
 
-    choice = input("\nWybierz opcje: ").strip()
+    choice = input("\nWybierz opcję: ").strip()
 
     if choice == "1":
         video_path = Path(
-            input("Podaj sciezke do pliku MP4: ").strip().strip('"')
+            input("Podaj ścieżkę do pliku MP4: ").strip().strip('"')
         )
 
         if not video_path.is_file():
@@ -32,27 +32,32 @@ def prepare_transcript():
 
         with video_path.open('rb') as source:
             saved_path, json_path = lecture_paths(video_path.name, hash_stream(source))
+        regenerate = False
+        if json_path.is_file():
+            try:
+                load_transcript(json_path)
+            except (FileNotFoundError, ValueError):
+                pass
+            else:
+                regenerate = input("Użyć istniejącej transkrypcji? (t/n): ").strip().lower() != "t"
+
         with lecture_lock(json_path):
-            reuse = False
-            if json_path.is_file():
+            if not regenerate:
                 try:
                     load_transcript(json_path)
-                except ValueError as error:
-                    print(f"{error}. Transkrypcja zostanie utworzona ponownie.")
-                else:
-                    reuse = input("Użyć istniejącej transkrypcji? (t/n): ").strip().lower() == "t"
-
+                except (FileNotFoundError, ValueError):
+                    regenerate = True
             if not saved_path.is_file():
                 with video_path.open("rb") as source:
                     save_video(saved_path, lambda destination: copyfileobj(source, destination))
-            if not reuse:
+            if regenerate:
                 process_video(saved_path, json_path)
 
         return json_path
 
     elif choice == "2":
         json_path = Path(
-            input("Podaj sciezke do pliku JSON: ").strip().strip('"')
+            input("Podaj ścieżkę do pliku JSON: ").strip().strip('"')
         )
 
         if not json_path.is_file():
@@ -65,7 +70,7 @@ def prepare_transcript():
         return None
 
     else:
-        print("Nieprawidlowy wybor!")
+        print("Nieprawidłowy wybor!")
         return None
 
 
@@ -78,13 +83,13 @@ def start_chat(transcript):
     choice = input("\nWybierz model: ").strip()
 
     if choice not in MODELS:
-        print("Nieprawidlowy wybor!")
+        print("Nieprawidłowy wybor!")
         return
 
     model_name = MODELS[choice]
 
     try:
-        start = float(input("Poczatek fragmentu (sekundy): "))
+        start = float(input("Początek fragmentu (sekundy): "))
         end = float(input("Koniec fragmentu (sekundy): "))
     except ValueError:
         print("Podaj poprawne liczby!")
@@ -96,8 +101,8 @@ def start_chat(transcript):
         print(error)
         return
 
-    print("\nMozesz zadawac pytania.")
-    print("Wpisz 'exit', aby zakonczyc.\n")
+    print("\nMożesz zadawać pytania.")
+    print("Wpisz 'exit', aby zakończyć.\n")
 
     while True:
         question = input("Ty: ").strip()
@@ -130,7 +135,7 @@ def main():
         print(f"Błąd przygotowania wykładu: {error}")
         return
 
-    print(f"\nWczytano transkrypcje: {json_path}")
+    print(f"\nWczytano transkrypcję: {json_path}")
     print(f"Liczba fragmentow: {len(transcript)}")
 
     start_chat(transcript)

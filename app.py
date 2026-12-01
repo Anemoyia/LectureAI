@@ -69,11 +69,7 @@ def reset_upload_hash():
 
 @st.cache_resource(max_entries=4, show_spinner=False)
 def cached_index(index_path, revision, digest, settings, _transcript):
-    bar = st.progress(0.0, text="Indeksowanie wykładu")
-    try:
-        return get_or_create_index(_transcript, index_path, model_digest=digest, progress=bar.progress)
-    finally:
-        bar.empty()
+    return get_or_create_index(_transcript, index_path, model_digest=digest)
 
 
 @st.cache_data(max_entries=128, show_spinner=False)
@@ -188,12 +184,20 @@ def main():
         json_path = OUTPUT_DIR / f"{video_path.stem}.json"
 
         if mode == "Otwórz zapisany wykład" and st.button("Utwórz transkrypcję ponownie" if json_path.exists() else "Utwórz transkrypcję"):
+            status = st.empty()
+            bar = st.progress(0.0)
             try:
-                with lecture_lock(json_path), st.spinner("Tworzenie transkrypcji…"):
-                    process_video(video_path, json_path, get_model=get_whisper_model)
+                with lecture_lock(json_path):
+                    process_video(video_path, json_path, get_model=get_whisper_model,
+                                  progress_callback=bar.progress, status=status.text)
                 st.success("Zapisano transkrypcję.")
+            except Timeout:
+                st.warning("Ten wykład jest teraz przetwarzany. Spróbuj ponownie za chwilę.")
             except Exception as error:
                 st.error(f"Błąd transkrypcji: {error}")
+            finally:
+                status.empty()
+                bar.empty()
 
         if json_path.is_file():
             try:
@@ -239,27 +243,30 @@ def main():
             elif search_mode == "Tekstowe" and search.strip():
                 matches = search_text(transcript, search)
 
-            st.caption(f"Liczba wyników: {len(matches)}. Wyświetlono {min(len(matches), 50)}.")
+            if not search.strip():
+                st.caption("Wpisz słowo lub pytanie, aby znaleźć fragment wykładu.")
+            else:
+                st.caption(f"Liczba wyników: {len(matches)}. Wyświetlono {min(len(matches), 50)}.")
 
-            with st.container(height=350):
-                for i, segment in enumerate(matches[:50]):
-                    start = segment["start"]
-                    text = segment["text"]
+                with st.container(height=350):
+                    for i, segment in enumerate(matches[:50]):
+                        start = segment["start"]
+                        text = segment["text"]
 
-                    label = f"{format_time(start)} — {text}"
+                        label = f"{format_time(start)} — {text}"
 
-                    if "score" in segment:
-                        label += f' ({segment["score"]:.3f})'
+                        if "score" in segment:
+                            label += f' ({segment["score"]:.3f})'
 
-                    st.button(
-                        label,
-                        key=f"segment_{search_mode}_{i}",
-                        on_click=seek_video,
-                        args=(start,)
-                    )
+                        st.button(
+                            label,
+                            key=f"segment_{search_mode}_{i}",
+                            on_click=seek_video,
+                            args=(start,)
+                        )
 
-                if search.strip() and not matches:
-                    st.info("Nie znaleziono pasujących fragmentów.")
+                    if search.strip() and not matches:
+                        st.info("Nie znaleziono pasujących fragmentów.")
 
             render_chat(transcript, (str(json_path), revision))
 
