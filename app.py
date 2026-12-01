@@ -1,28 +1,13 @@
 import hashlib
-import re
-from pathlib import Path
-
 import streamlit as st
+from filelock import Timeout
 
-from video_processing import extract_audio
-from transcription import load_whisper_model, transcribe_audio
-from transcript_search import load_transcript
-from semantic_search import (
-    embed_query,
-    get_or_create_index,
-    semantic_search,
-    EMBED_MODEL,
-    INDEX_VERSION
+from lectureai.transcription import load_whisper_model
+from lectureai.transcript_search import load_transcript
+from lectureai.semantic_search import search_transcript
+from lectureai.storage import (
+    INDEX_DIR, INPUT_DIR, OUTPUT_DIR, lecture_lock, lecture_paths, process_video, save_video
 )
-
-
-INPUT_DIR = Path("data/input")
-OUTPUT_DIR = Path("data/output")
-INDEX_DIR = Path("data/indexes")
-
-INPUT_DIR.mkdir(parents=True, exist_ok=True)
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-INDEX_DIR.mkdir(parents=True, exist_ok=True)
 
 
 st.set_page_config(page_title="LectureAI", page_icon="🎓")
@@ -40,11 +25,6 @@ def get_whisper_model():
 @st.cache_data(show_spinner=False, max_entries=32)
 def cached_load_transcript(json_path_str, modified_time):
     return load_transcript(json_path_str)
-
-
-@st.cache_data(show_spinner=False, max_entries=256)
-def cached_embed_query(query, model, version):
-    return embed_query(query)
 
 
 def seek_video(seconds):
@@ -81,15 +61,15 @@ if mode == "Dodaj wykład":
             uploaded_file.getbuffer()
         ).hexdigest()[:12]
 
-        name = Path(uploaded_file.name).stem
-        name = re.sub(r"[^\w-]+", "_", name).strip("_")
-        name = name or "wyklad"
+        saved_path, json_path = lecture_paths(uploaded_file.name, file_hash)
+        try:
+            transcript_exists = cached_load_transcript(
+                str(json_path), json_path.stat().st_mtime_ns
+            ) is not None
+        except (OSError, ValueError):
+            transcript_exists = False
 
-        saved_path = INPUT_DIR / f"{name}_{file_hash}.mp4"
-        json_path = OUTPUT_DIR / f"{saved_path.stem}.json"
-        audio_path = OUTPUT_DIR / f"{saved_path.stem}.wav"
-
-        if saved_path.exists() and json_path.exists():
+        if saved_path.is_file() and transcript_exists:
             st.info("Ten wykład ma już transkrypcję.")
 
         elif st.button("Zapisz i utwórz transkrypcję"):
@@ -97,33 +77,28 @@ if mode == "Dodaj wykład":
             progress_bar = st.progress(0.0)
 
             try:
-                if not saved_path.exists():
-                    status.text("Zapisywanie pliku wideo...")
-                    with open(saved_path, "wb") as file:
-                        file.write(uploaded_file.getbuffer())
+                with lecture_lock(json_path):
+                    if not saved_path.is_file():
+                        status.text("Zapisywanie pliku wideo...")
+                        save_video(saved_path, lambda file: file.write(uploaded_file.getbuffer()))
 
-                if not json_path.exists():
-                    status.text("Wyodrębnianie dźwięku...")
-                    extract_audio(saved_path, audio_path)
-
-                    status.text("Ładowanie modelu Whisper...")
-                    whisper_model = get_whisper_model()
-
-                    status.text("Transkrypcja nagrania...")
-                    transcribe_audio(
-                        audio_path,
-                        json_path,
-                        model=whisper_model,
-                        progress_callback=progress_bar.progress
-                    )
+                    try:
+                        load_transcript(json_path)
+                    except (FileNotFoundError, ValueError):
+                        process_video(
+                            saved_path,
+                            json_path,
+                            get_model=get_whisper_model,
+                            progress_callback=progress_bar.progress,
+                            status=status.text,
+                        )
 
                 st.success("Wykład został przetworzony!")
-
+            except Timeout:
+                st.warning("Ten wykład jest teraz przetwarzany. Spróbuj ponownie za chwilę.")
             except Exception as error:
                 st.error(f"Błąd przetwarzania: {error}")
-
             finally:
-                audio_path.unlink(missing_ok=True)
                 status.empty()
                 progress_bar.empty()
 
@@ -159,10 +134,11 @@ if video_path is not None:
     json_path = OUTPUT_DIR / f"{video_path.stem}.json"
 
     if json_path.is_file():
-        transcript = cached_load_transcript(
-            str(json_path),
-            json_path.stat().st_mtime_ns
-        )
+        try:
+            transcript = cached_load_transcript(str(json_path), json_path.stat().st_mtime_ns)
+        except (OSError, ValueError) as error:
+            st.error(f"Nie można wczytać transkrypcji: {error}")
+            st.stop()
 
         st.subheader("Transkrypcja")
 
@@ -184,23 +160,7 @@ if video_path is not None:
 
             try:
                 with st.spinner("Wyszukiwanie semantyczne..."):
-                    chunks, vectors = get_or_create_index(
-                        transcript,
-                        index_path
-                    )
-                    query_vector = cached_embed_query(
-                        search,
-                        EMBED_MODEL,
-                        INDEX_VERSION
-                    )
-                    matches = semantic_search(
-                        search,
-                        chunks,
-                        vectors,
-                        top_k=5,
-                        threshold=0.35,
-                        query_vector=query_vector
-                    )
+                    matches = search_transcript(search, transcript, index_path, top_k=5)
             except Exception as error:
                 st.error(
                     f"Błąd wyszukiwania semantycznego (czy Ollama działa i model "

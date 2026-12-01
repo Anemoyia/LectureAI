@@ -1,6 +1,10 @@
 from ollama import chat
 
 
+CHAT_CONTEXT = 8192
+CHAT_OUTPUT = 1024
+
+
 MODELS = {
     "1": "gemma3:4b",
     "2": "qwen3.5:4b",
@@ -8,7 +12,7 @@ MODELS = {
 }
 
 
-def ask_model(messages, model_name, num_ctx=8192, num_predict=1024):
+def ask_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPUT):
     response = chat(
         model=model_name,
         messages=messages,
@@ -22,7 +26,7 @@ def ask_model(messages, model_name, num_ctx=8192, num_predict=1024):
     return response.message.content
 
 
-def stream_model(messages, model_name, num_ctx=8192, num_predict=1024):
+def stream_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPUT):
     stream = chat(
         model=model_name,
         messages=messages,

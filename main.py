@@ -1,15 +1,25 @@
 import hashlib
-import re
+from math import isfinite
 from pathlib import Path
+from shutil import copyfileobj
 
-from video_processing import extract_audio
-from transcription import transcribe_audio
-from transcript_search import (
+from filelock import Timeout
+
+from lectureai.storage import lecture_lock, lecture_paths, process_video, save_video
+from lectureai.transcript_search import (
     load_transcript,
     get_segments_in_range,
     format_segments
 )
-from llm import stream_model, MODELS
+from lectureai.llm import CHAT_CONTEXT, CHAT_OUTPUT, stream_model, MODELS
+
+
+def message_size(message):
+    return len(message["content"].encode("utf-8")) + 32
+
+
+# UTF-8 bytes give a conservative estimate without a model-specific tokenizer.
+CHAT_INPUT_BUDGET = CHAT_CONTEXT - CHAT_OUTPUT - 512
 
 
 def get_file_hash(file_path, chunk_size=1024 * 1024):
@@ -18,11 +28,6 @@ def get_file_hash(file_path, chunk_size=1024 * 1024):
         while chunk := file.read(chunk_size):
             sha256.update(chunk)
     return sha256.hexdigest()[:12]
-
-
-def sanitize_stem(path):
-    name = re.sub(r"[^\w-]+", "_", Path(path).stem).strip("_")
-    return name or "wyklad"
 
 
 def prepare_transcript():
@@ -42,28 +47,26 @@ def prepare_transcript():
             print("Nie znaleziono pliku!")
             return None
 
-        output_dir = Path("data/output")
-        output_dir.mkdir(parents=True, exist_ok=True)
+        if video_path.suffix.lower() != ".mp4":
+            print("Wybierz plik MP4.")
+            return None
 
-        base_name = f"{sanitize_stem(video_path)}_{get_file_hash(video_path)}"
-        audio_path = output_dir / f"{base_name}.wav"
-        json_path = output_dir / f"{base_name}.json"
+        saved_path, json_path = lecture_paths(video_path.name, get_file_hash(video_path))
+        with lecture_lock(json_path):
+            reuse = False
+            if json_path.is_file():
+                try:
+                    load_transcript(json_path)
+                except ValueError as error:
+                    print(f"{error}. Transkrypcja zostanie utworzona ponownie.")
+                else:
+                    reuse = input("Użyć istniejącej transkrypcji? (t/n): ").strip().lower() == "t"
 
-        if json_path.exists():
-            print("Transkrypcja juz istnieje.")
-            reuse = input("Uzyc istniejacej? (t/n): ").strip().lower()
-
-            if reuse == "t":
-                return json_path
-
-        try:
-            print("\nWyodrebnianie dzwieku...")
-            extract_audio(video_path, audio_path)
-
-            print("\nTworzenie transkrypcji...")
-            transcribe_audio(audio_path, json_path)
-        finally:
-            audio_path.unlink(missing_ok=True)
+            if not reuse:
+                process_video(video_path, json_path)
+            if not saved_path.is_file():
+                with video_path.open("rb") as source:
+                    save_video(saved_path, lambda destination: copyfileobj(source, destination))
 
         return json_path
 
@@ -107,7 +110,7 @@ def start_chat(transcript):
         print("Podaj poprawne liczby!")
         return
 
-    if start < 0 or end <= start:
+    if not (isfinite(start) and isfinite(end) and 0 <= start < end):
         print("Nieprawidlowy przedzial czasowy!")
         return
 
@@ -118,10 +121,6 @@ def start_chat(transcript):
         return
 
     context = format_segments(fragments)
-
-    print("\n=== FRAGMENTY PRZEKAZANE DO AI ===")
-    print(context)
-    print("================================\n")
 
     messages = [
         {
@@ -138,6 +137,10 @@ def start_chat(transcript):
         }
     ]
 
+    if message_size(messages[0]) >= CHAT_INPUT_BUDGET:
+        print("Wybrany fragment jest za długi. Wybierz krótszy przedział.")
+        return
+
     print("\nMozesz zadawac pytania.")
     print("Wpisz 'exit', aby zakonczyc.\n")
 
@@ -150,37 +153,45 @@ def start_chat(transcript):
         if not question:
             continue
 
-        messages.append({
-            "role": "user",
-            "content": question
-        })
+        user_message = {"role": "user", "content": question}
+        if message_size(messages[0]) + message_size(user_message) > CHAT_INPUT_BUDGET:
+            print("Pytanie i fragment przekraczają budżet kontekstu. Skróć pytanie.")
+            continue
+
+        pending_messages = [*messages, user_message]
+        while sum(map(message_size, pending_messages)) > CHAT_INPUT_BUDGET:
+            del pending_messages[1:3]
 
         print("\nModel: ", end="", flush=True)
         answer_parts = []
 
         try:
-            for chunk in stream_model(messages, model_name):
+            for chunk in stream_model(pending_messages, model_name):
                 print(chunk, end="", flush=True)
                 answer_parts.append(chunk)
             print("\n")
         except Exception as error:
-            messages.pop()
             print(f"\nBlad modelu: {error}\n")
             continue
 
-        messages.append({
+        messages = [*pending_messages, {
             "role": "assistant",
             "content": "".join(answer_parts)
-        })
+        }]
 
 
 def main():
-    json_path = prepare_transcript()
-
-    if json_path is None:
+    try:
+        json_path = prepare_transcript()
+        if json_path is None:
+            return
+        transcript = load_transcript(json_path)
+    except Timeout:
+        print("Ten wykład jest teraz przetwarzany. Spróbuj ponownie za chwilę.")
         return
-
-    transcript = load_transcript(json_path)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f"Błąd przygotowania wykładu: {error}")
+        return
 
     print(f"\nWczytano transkrypcje: {json_path}")
     print(f"Liczba fragmentow: {len(transcript)}")
