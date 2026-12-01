@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 EMBED_MODEL = "embeddinggemma"
 
-INDEX_VERSION = 4
+INDEX_VERSION = 5
 MAX_WORDS = 80
 OVERLAP_SEGMENTS = 1
 
@@ -112,7 +112,7 @@ def create_chunks(transcript, max_words=80, overlap_segments=1):
         previous_end = j
         chunks.append({
             "start": selected[0]["start"],
-            "end": selected[-1]["end"],
+            "end": max(seg["end"] for seg in selected),
             "text": " ".join(seg["text"].strip() for seg in selected)
         })
 
@@ -125,11 +125,11 @@ def create_chunks(transcript, max_words=80, overlap_segments=1):
 
 
 
-def embedding_model_digest():
+def embedding_model_digest(model_name=EMBED_MODEL):
     for model in list_models().models:
-        if model.model in (EMBED_MODEL, f"{EMBED_MODEL}:latest") and model.digest:
+        if model.model in (model_name, f"{model_name}:latest") and model.digest:
             return model.digest
-    raise RuntimeError(f"Brak identyfikatora modelu Ollama: {EMBED_MODEL}")
+    raise RuntimeError(f"Brak identyfikatora modelu Ollama: {model_name}")
 
 
 def create_metadata(transcript, max_words, overlap_segments, model_digest):
@@ -262,7 +262,11 @@ def _load_or_create_index(transcript, index_dir, model_digest, max_words, overla
                 if (
                     isinstance(chunks, list)
                     and vectors.ndim == 2
-                    and vectors.shape[0] == len(chunks)
+                    and vectors.shape[0] == len(chunks) > 0
+                    and vectors.shape[1] > 0
+                    and vectors.dtype == np.float32
+                    and np.isfinite(vectors).all()
+                    and np.allclose(np.linalg.norm(vectors, axis=1), 1, atol=1e-5)
                 ):
                     return chunks, vectors
 
