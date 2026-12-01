@@ -54,7 +54,7 @@ def format_segments(segments):
     )
 
 def format_time(seconds):
-    seconds = int(seconds)
+    seconds = max(0, int(seconds))
     hours, remainder = divmod(seconds, 3600)
     minutes, secs = divmod(remainder, 60)
 

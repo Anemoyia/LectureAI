@@ -23,6 +23,35 @@ def final_answer(content):
     return cleaned
 
 
+def visible_parts(parts):
+    """Keep only a potential marker suffix between stream chunks."""
+    markers = {"<think>": "</think>", "<unused94>": "<unused95>"}
+    closing = None
+    pending = ""
+    for part in parts:
+        pending += part
+        while pending:
+            candidates = (closing,) if closing else tuple(markers)
+            lower = pending.lower()
+            positions = [(lower.index(m), m) for m in candidates if m in lower]
+            if positions:
+                position, marker = min(positions)
+                if not closing and position:
+                    yield pending[:position]
+                pending = pending[position + len(marker):]
+                closing = None if closing else markers[marker]
+                continue
+            keep = max((i for m in candidates for i in range(1, len(m))
+                        if lower.endswith(m[:i])), default=0)
+            boundary = len(pending) - keep
+            if not closing and boundary:
+                yield pending[:boundary]
+            pending = pending[boundary:]
+            break
+    if pending and not closing:
+        yield pending
+
+
 def ask_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPUT):
     response = chat(
         model=model_name,
@@ -51,8 +80,12 @@ def stream_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OU
     )
 
     if model_name.startswith(("medgemma", "qwen")):
-        content = "".join(chunk.message.content or "" for chunk in stream)
-        yield final_answer(content)
+        answered = False
+        for part in visible_parts(chunk.message.content or "" for chunk in stream):
+            answered = answered or bool(part.strip())
+            yield part
+        if not answered:
+            raise ValueError("Model nie zwrócił końcowej odpowiedzi.")
         return
 
     for chunk in stream:

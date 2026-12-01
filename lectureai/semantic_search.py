@@ -53,7 +53,11 @@ def get_embeddings(texts, batch_size=32, progress=None):
             model=EMBED_MODEL,
             input=batch
         )
-        all_embeddings.extend(response.embeddings)
+        vectors = np.asarray(response.embeddings, dtype=np.float32)
+        if (vectors.ndim != 2 or vectors.shape[0] != len(batch) or not vectors.shape[1]
+                or not np.isfinite(vectors).all()):
+            raise ValueError("Ollama zwróciła nieprawidłową macierz embeddingów.")
+        all_embeddings.extend(vectors)
         if progress:
             progress(len(all_embeddings) / len(texts))
 
@@ -298,7 +302,7 @@ def semantic_search(
     threshold=0.35,
     query_vector=None
 ):
-    if not isinstance(top_k, (int, np.integer)) or top_k < 0:
+    if isinstance(top_k, (bool, np.bool_)) or not isinstance(top_k, (int, np.integer)) or top_k < 0:
         raise ValueError("top_k musi być nieujemną liczbą całkowitą.")
     if not chunks or vectors.size == 0:
         return []

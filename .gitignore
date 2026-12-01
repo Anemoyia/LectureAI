@@ -45,3 +45,7 @@ Thumbs.db
 mlruns/
 mlartifacts/
 checkpoints/
+
+# Code packing
+bundle_project.py
+lectureai_bundle.md

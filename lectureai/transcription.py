@@ -7,6 +7,9 @@ from tempfile import NamedTemporaryFile
 from faster_whisper import WhisperModel
 
 
+logger = logging.getLogger(__name__)
+
+
 def load_whisper_model(model_size="small", device=None, compute_type=None):
     return WhisperModel(
         model_size,
@@ -25,10 +28,10 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if model is None:
-        logging.getLogger(__name__).info("Ladowanie modelu Whisper...")
+        logger.info("Ładowanie modelu Whisper...")
         model = load_whisper_model()
 
-    logging.getLogger(__name__).info("Rozpoczynam transkrypcje...")
+    logger.info("Rozpoczynam transkrypcję...")
 
     segments, info = model.transcribe(
         str(audio_path),
@@ -67,5 +70,5 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
     if progress_callback:
         progress_callback(1.0)
 
-    logging.getLogger(__name__).info("Transkrypcja zakonczona!")
+    logger.info("Transkrypcja zakończona!")
     return output_path

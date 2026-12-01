@@ -35,12 +35,12 @@ CHAT_INPUT_BUDGET = CHAT_CONTEXT - CHAT_OUTPUT - 512
 
 def start_conversation(transcript, start, end, model=None):
     if not (isfinite(start) and isfinite(end) and 0 <= start < end):
-        raise ValueError("Nieprawidlowy przedzial czasowy!")
+        raise ValueError("Nieprawidłowy przedział czasowy!")
 
     fragments = get_segments_in_range(transcript, start, end)
 
     if not fragments:
-        raise ValueError("Brak wypowiedzi w wybranym przedziale.")
+        raise ValueError("Brak wypowiedzi w wybranym przedziałe.")
 
     context = format_segments(fragments)
 
@@ -48,18 +48,18 @@ def start_conversation(transcript, start, end, model=None):
         {
             "role": "system",
             "content": (
-                "Jestes asystentem edukacyjnym. "
+                "Jesteś asystentem edukacyjnym. "
                 "Odpowiadaj po polsku, jasno i zrozumiale. "
-                "Korzystaj z ponizszej transkrypcji wykladu. "
-                "Oddzielaj informacje z wykladu od wlasnych dodatkowych wyjasnien. "
-                "Nie przypisuj wykladowcy informacji, ktorych nie ma w transkrypcji. "
-                "Uwzgledniaj historie rozmowy.\n\n"
+                "Korzystaj z poniższej transkrypcji wykładu. "
+                "Oddzielaj informacje z wykładu od własnych dodatkowych wyjaśnień. "
+                "Nie przypisuj wykładowcy informacji, których nie ma w transkrypcji. "
+                "Uwzględniaj historię rozmowy.\n\n"
                 f"TRANSKRYPCJA:\n{context}"
             )
         }
     ]
 
-    if message_size(messages[0], model) + 128 > CHAT_INPUT_BUDGET:
+    if message_size(messages[0], model) + 256 > CHAT_INPUT_BUDGET:
         raise ValueError("Wybrany fragment jest za długi. Wybierz krótszy przedział.")
 
     return messages

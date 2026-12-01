@@ -32,7 +32,7 @@ def lecture_paths(filename, file_hash):
     if len(name) > 100:
         old = f"{name}_{file_hash}"
         if not (INPUT_DIR / f"{old}.mp4").is_file() and not (OUTPUT_DIR / f"{old}.json").is_file():
-            name = name[:100]
+            name = name[:100].rstrip('_')
     stem = f"{name or 'wyklad'}_{file_hash}"
     return INPUT_DIR / f"{stem}.mp4", OUTPUT_DIR / f"{stem}.json"
 
