@@ -99,7 +99,7 @@ def start_chat(transcript):
         return
 
     try:
-        messages = start_conversation(transcript, start, end)
+        messages = start_conversation(transcript, start, end, model_name)
     except ValueError as error:
         print(error)
         return

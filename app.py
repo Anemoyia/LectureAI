@@ -6,7 +6,10 @@ from lectureai.chat import start_conversation, stream_answer
 from lectureai.llm import MODELS
 from lectureai.transcription import load_whisper_model
 from lectureai.transcript_search import load_transcript
-from lectureai.semantic_search import search_transcript
+from lectureai.semantic_search import (
+    INDEX_VERSION, MAX_WORDS, OVERLAP_SEGMENTS, embed_query, embedding_model_digest,
+    get_or_create_index, semantic_search,
+)
 from lectureai.storage import (
     INDEX_DIR, INPUT_DIR, OUTPUT_DIR, lecture_lock, lecture_paths, process_video, save_video
 )
@@ -28,7 +31,7 @@ def render_chat(transcript, revision):
         st.session_state.chat_scope = scope
     if "chat_messages" not in st.session_state:
         try:
-            st.session_state.chat_messages = start_conversation(transcript, start, end)
+            st.session_state.chat_messages = start_conversation(transcript, start, end, model)
         except ValueError as error:
             st.info(str(error))
             return
@@ -64,6 +67,20 @@ def cached_load_transcript(json_path_str, modified_time):
     return load_transcript(json_path_str)
 
 
+def reset_upload_hash():
+    st.session_state.pop("upload_hash", None)
+
+
+@st.cache_resource(max_entries=4, show_spinner=False)
+def cached_index(index_path, revision, digest, settings, _transcript):
+    return get_or_create_index(_transcript, index_path, model_digest=digest)
+
+
+@st.cache_data(max_entries=128, show_spinner=False)
+def cached_query(query, digest):
+    return embed_query(query)
+
+
 def seek_video(seconds):
     st.session_state.video_time = int(seconds)
 
@@ -90,13 +107,14 @@ video_path = None
 if mode == "Dodaj wykład":
     uploaded_file = st.file_uploader(
         "Wybierz nagranie MP4",
-        type=["mp4"]
+        type=["mp4"], on_change=reset_upload_hash
     )
 
     if uploaded_file is not None:
-        file_hash = hashlib.sha256(
-            uploaded_file.getbuffer()
-        ).hexdigest()[:12]
+        if st.session_state.get("upload_id") != uploaded_file.file_id or "upload_hash" not in st.session_state:
+            st.session_state.upload_hash = hashlib.sha256(uploaded_file.getbuffer()).hexdigest()[:12]
+            st.session_state.upload_id = uploaded_file.file_id
+        file_hash = st.session_state.upload_hash
 
         saved_path, json_path = lecture_paths(uploaded_file.name, file_hash)
         try:
@@ -170,9 +188,18 @@ if video_path is not None:
 
     json_path = OUTPUT_DIR / f"{video_path.stem}.json"
 
+    if mode == "Otwórz zapisany wykład" and st.button("Utwórz transkrypcję ponownie" if json_path.exists() else "Utwórz transkrypcję"):
+        try:
+            with lecture_lock(json_path), st.spinner("Tworzenie transkrypcji…"):
+                process_video(video_path, json_path, get_model=get_whisper_model)
+            st.success("Zapisano transkrypcję.")
+        except Exception as error:
+            st.error(f"Błąd transkrypcji: {error}")
+
     if json_path.is_file():
         try:
-            transcript = cached_load_transcript(str(json_path), json_path.stat().st_mtime_ns)
+            revision = json_path.stat().st_mtime_ns
+            transcript = cached_load_transcript(str(json_path), revision)
         except (OSError, ValueError) as error:
             st.error(f"Nie można wczytać transkrypcji: {error}")
             st.stop()
@@ -197,7 +224,16 @@ if video_path is not None:
 
             try:
                 with st.spinner("Wyszukiwanie semantyczne..."):
-                    matches = search_transcript(search, transcript, index_path, top_k=5)
+                    digest = embedding_model_digest()
+                    chunks, vectors = cached_index(
+                        index_path, revision, digest,
+                        (INDEX_VERSION, MAX_WORDS, OVERLAP_SEGMENTS), transcript,
+                    )
+                    query_vector = cached_query(search.strip(), digest)
+                    if embedding_model_digest() != digest:
+                        cached_query.clear()
+                        raise RuntimeError("Model zmienił się podczas wyszukiwania. Ponów próbę.")
+                    matches = semantic_search(search, chunks, vectors, top_k=5, query_vector=query_vector)
             except Exception as error:
                 st.error(
                     f"Błąd wyszukiwania semantycznego (czy Ollama działa i model "
@@ -232,7 +268,7 @@ if video_path is not None:
             if not matches:
                 st.info("Nie znaleziono pasujących fragmentów.")
 
-        render_chat(transcript, (str(json_path), json_path.stat().st_mtime_ns))
+        render_chat(transcript, (str(json_path), revision))
 
     else:
         st.warning("Ten wykład nie ma jeszcze transkrypcji.")

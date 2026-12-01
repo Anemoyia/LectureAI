@@ -13,22 +13,31 @@ def load_transcript(path):
 
     if not isinstance(transcript, list):
         raise ValueError(f"{path.name}: oczekiwano listy segmentów")
+    validate_segments(transcript, path.name)
+    return transcript
+
+
+def validate_segments(transcript, name):
+    if not transcript:
+        raise ValueError(f"{name}: transkrypcja jest pusta")
+    previous_start = 0
     for number, segment in enumerate(transcript, start=1):
         try:
             start, end = segment["start"], segment["end"]
             valid = (
                 isinstance(segment["text"], str)
+                and segment["text"].strip()
                 and type(start) in (int, float)
                 and type(end) in (int, float)
                 and isfinite(start)
                 and isfinite(end)
-                and 0 <= start <= end
+                and previous_start <= start <= end
             )
         except (KeyError, TypeError, OverflowError):
             valid = False
         if not valid:
-            raise ValueError(f"{path.name}: nieprawidłowy segment nr {number}")
-    return transcript
+            raise ValueError(f"{name}: nieprawidłowy segment lub kolejność, nr {number}")
+        previous_start = start
 
 
 def get_segments_in_range(transcript, start, end):

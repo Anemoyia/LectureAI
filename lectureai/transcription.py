@@ -1,4 +1,5 @@
 import json
+from lectureai.transcript_search import validate_segments
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from faster_whisper import WhisperModel
@@ -49,6 +50,7 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
         if progress_callback and total_duration > 0:
             progress_callback(min(segment.end / total_duration, 1.0))
 
+    validate_segments(transcript, output_path.name)
     file = NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=output_path.parent, suffix=".tmp", delete=False
     )
