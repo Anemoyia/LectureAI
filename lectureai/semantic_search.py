@@ -323,23 +323,3 @@ def semantic_search(
             })
 
     return results
-
-
-if __name__ == "__main__":
-    transcript = load_transcript("data/output/test3.json")
-
-    while True:
-        query = input("\nCzego szukasz? ")
-
-        if query.lower() == "exit":
-            break
-
-        results = search_transcript(query, transcript, "data/indexes/test3")
-
-        if not results:
-            print("Nie znaleziono pasujacych fragmentow.")
-
-        for result in results:
-            print(f'\nPodobienstwo: {result["score"]:.4f}')
-            print(f'[{result["start"]:.1f} - {result["end"]:.1f}]')
-            print(result["text"])

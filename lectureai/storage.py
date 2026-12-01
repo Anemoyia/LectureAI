@@ -1,5 +1,3 @@
-"""Shared paths and atomic media writes for both entry points."""
-
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile, TemporaryDirectory

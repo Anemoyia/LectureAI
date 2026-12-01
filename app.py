@@ -2,12 +2,49 @@ import hashlib
 import streamlit as st
 from filelock import Timeout
 
+from lectureai.chat import start_conversation, stream_answer
+from lectureai.llm import MODELS
 from lectureai.transcription import load_whisper_model
 from lectureai.transcript_search import load_transcript
 from lectureai.semantic_search import search_transcript
 from lectureai.storage import (
     INDEX_DIR, INPUT_DIR, OUTPUT_DIR, lecture_lock, lecture_paths, process_video, save_video
 )
+
+
+def render_chat(transcript, revision):
+    st.subheader("Porozmawiaj o fragmencie wykładu")
+    if not transcript:
+        st.info("Transkrypcja jest pusta.")
+        return
+    model = st.selectbox("Model rozmowy", list(MODELS.values()))
+    first = float(transcript[0]["start"])
+    start = st.number_input("Początek w sekundach", min_value=0.0, value=first)
+    end = st.number_input("Koniec w sekundach", min_value=0.0,
+                          value=min(first + 60.0, max(float(s["end"]) for s in transcript)))
+    scope = (revision, model, start, end)
+    if st.session_state.get("chat_scope") != scope:
+        st.session_state.pop("chat_messages", None)
+        st.session_state.chat_scope = scope
+    if "chat_messages" not in st.session_state:
+        try:
+            st.session_state.chat_messages = start_conversation(transcript, start, end)
+        except ValueError as error:
+            st.info(str(error))
+            return
+    messages = st.session_state.chat_messages
+    for message in messages[1:]:
+        with st.chat_message(message["role"]):
+            st.text(message["content"])
+    question = st.chat_input("Zapytaj o wybrany fragment")
+    if question:
+        with st.chat_message("user"):
+            st.text(question)
+        with st.chat_message("assistant"):
+            try:
+                st.write_stream(stream_answer(messages, question, model))
+            except Exception as error:
+                st.error(f"Błąd rozmowy: {error}")
 
 
 st.set_page_config(page_title="LectureAI", page_icon="🎓")
@@ -194,6 +231,8 @@ if video_path is not None:
 
             if not matches:
                 st.info("Nie znaleziono pasujących fragmentów.")
+
+        render_chat(transcript, (str(json_path), json_path.stat().st_mtime_ns))
 
     else:
         st.warning("Ten wykład nie ma jeszcze transkrypcji.")

@@ -65,10 +65,3 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
 
     print("Transkrypcja zakonczona!")
     return output_path
-
-
-if __name__ == "__main__":
-    transcribe_audio(
-        "data/output/test3.wav",
-        "data/output/transkrypcja.json"
-    )

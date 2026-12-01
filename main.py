@@ -1,25 +1,13 @@
 import hashlib
-from math import isfinite
 from pathlib import Path
 from shutil import copyfileobj
 
 from filelock import Timeout
 
 from lectureai.storage import lecture_lock, lecture_paths, process_video, save_video
-from lectureai.transcript_search import (
-    load_transcript,
-    get_segments_in_range,
-    format_segments
-)
-from lectureai.llm import CHAT_CONTEXT, CHAT_OUTPUT, stream_model, MODELS
-
-
-def message_size(message):
-    return len(message["content"].encode("utf-8")) + 32
-
-
-# UTF-8 bytes give a conservative estimate without a model-specific tokenizer.
-CHAT_INPUT_BUDGET = CHAT_CONTEXT - CHAT_OUTPUT - 512
+from lectureai.chat import start_conversation, stream_answer
+from lectureai.llm import MODELS
+from lectureai.transcript_search import load_transcript
 
 
 def get_file_hash(file_path, chunk_size=1024 * 1024):
@@ -110,35 +98,10 @@ def start_chat(transcript):
         print("Podaj poprawne liczby!")
         return
 
-    if not (isfinite(start) and isfinite(end) and 0 <= start < end):
-        print("Nieprawidlowy przedzial czasowy!")
-        return
-
-    fragments = get_segments_in_range(transcript, start, end)
-
-    if not fragments:
-        print("Brak wypowiedzi w wybranym przedziale.")
-        return
-
-    context = format_segments(fragments)
-
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "Jestes asystentem edukacyjnym. "
-                "Odpowiadaj po polsku, jasno i zrozumiale. "
-                "Korzystaj z ponizszej transkrypcji wykladu. "
-                "Oddzielaj informacje z wykladu od wlasnych dodatkowych wyjasnien. "
-                "Nie przypisuj wykladowcy informacji, ktorych nie ma w transkrypcji. "
-                "Uwzgledniaj historie rozmowy.\n\n"
-                f"TRANSKRYPCJA:\n{context}"
-            )
-        }
-    ]
-
-    if message_size(messages[0]) >= CHAT_INPUT_BUDGET:
-        print("Wybrany fragment jest za długi. Wybierz krótszy przedział.")
+    try:
+        messages = start_conversation(transcript, start, end)
+    except ValueError as error:
+        print(error)
         return
 
     print("\nMozesz zadawac pytania.")
@@ -153,31 +116,13 @@ def start_chat(transcript):
         if not question:
             continue
 
-        user_message = {"role": "user", "content": question}
-        if message_size(messages[0]) + message_size(user_message) > CHAT_INPUT_BUDGET:
-            print("Pytanie i fragment przekraczają budżet kontekstu. Skróć pytanie.")
-            continue
-
-        pending_messages = [*messages, user_message]
-        while sum(map(message_size, pending_messages)) > CHAT_INPUT_BUDGET:
-            del pending_messages[1:3]
-
-        print("\nModel: ", end="", flush=True)
-        answer_parts = []
-
         try:
-            for chunk in stream_model(pending_messages, model_name):
-                print(chunk, end="", flush=True)
-                answer_parts.append(chunk)
-            print("\n")
+            print("\nModel: ", end="", flush=True)
+            for part in stream_answer(messages, question, model_name):
+                print(part, end="", flush=True)
+            print()
         except Exception as error:
-            print(f"\nBlad modelu: {error}\n")
-            continue
-
-        messages = [*pending_messages, {
-            "role": "assistant",
-            "content": "".join(answer_parts)
-        }]
+            print(f"\nBłąd rozmowy: {error}")
 
 
 def main():
