@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "transcript": "transcript.json",
+  "queries": [
+    {
+      "id": "q1",
+      "query": "czytelnię",
+      "relevant_ranges": [
+        [
+          0,
+          10
+        ]
+      ]
+    },
+    {
+      "id": "q2",
+      "query": "Jak przedłużyć wypożyczenie?",
+      "relevant_ranges": [
+        [
+          10,
+          20
+        ]
+      ]
+    },
+    {
+      "id": "q3",
+      "query": "czujnik wilgotności",
+      "relevant_ranges": [
+        [
+          40,
+          50
+        ]
+      ]
+    },
+    {
+      "id": "q4",
+      "query": "Kto kieruje zmianami tempa?",
+      "relevant_ranges": [
+        [
+          70,
+          80
+        ]
+      ]
+    },
+    {
+      "id": "q5",
+      "query": "przerzutki",
+      "relevant_ranges": [
+        [
+          100,
+          110
+        ]
+      ]
+    },
+    {
+      "id": "q6",
+      "query": "Jak odebrać naprawiony rower?",
+      "relevant_ranges": [
+        [
+          110,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "q7",
+      "query": "Kiedy odlatuje samolot?",
+      "relevant_ranges": []
+    },
+    {
+      "id": "q8",
+      "query": "przepis na zupę",
+      "relevant_ranges": []
+    }
+  ]
+}
