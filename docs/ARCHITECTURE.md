@@ -9,7 +9,8 @@ Streamlit (`app.py`) obsługuje bibliotekę, odtwarzacz i wyszukiwanie. CLI (`ma
 | `transcription` | faster-whisper na CPU w int8 tworzy polską transkrypcję i publikuje JSON przez zastąpienie pliku docelowego. |
 | `transcript_search` | Waliduje JSON, wybiera segmenty zachodzące na zakres i je formatuje. |
 | `semantic_search` | Grupuje segmenty, pobiera wektory z Ollama i oblicza podobieństwo kosinusowe przez NumPy. |
-| `llm` | Wywołuje czat Ollama. CLI korzysta ze strumieniowania i ogranicza rozmiar przesyłanej historii. |
+| `chat` | Wybiera zakres, przygotowuje kontekst i zapisuje zakończone tury w obu interfejsach. |
+| `llm` | Strumieniuje odpowiedź z Ollama. |
 
 MP4 w `data/input/` i JSON w `data/output/` mają tę samą nazwę bazową. Po dodaniu MP4 przez CLI nagranie pojawia się w bibliotece Streamlit. Segment JSON ma pola `start` i `end` w sekundach oraz `text`.
 

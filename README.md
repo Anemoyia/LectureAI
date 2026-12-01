@@ -1,6 +1,6 @@
 # LectureAI
 
-Lokalny asystent do pracy z polskojęzycznymi wykładami medycznymi. Streamlit pozwala dodawać MP4, tworzyć transkrypcje ze znacznikami czasu i wyszukiwać fragmenty. W CLI możesz zapytać model Ollama o wybrany przedział nagrania.
+Lokalny asystent do pracy z polskojęzycznymi wykładami medycznymi. Streamlit pozwala dodawać MP4, tworzyć transkrypcje ze znacznikami czasu i wyszukiwać fragmenty. W Streamlit i CLI możesz zapytać model Ollama o wybrany przedział nagrania.
 
 ## Uruchomienie na Windows
 

@@ -5,7 +5,7 @@
 | MP4, ekstrakcja WAV, polska transkrypcja i zapis JSON | CLI i Streamlit | Oczekuje |
 | Biblioteka wykładów, odtwarzanie i przewijanie | Streamlit | Oczekuje |
 | Wyszukiwanie tekstowe i semantyczne | Streamlit | Oczekuje |
-| Rozmowa o wybranym zakresie wykładu | CLI | Oczekuje |
+| Rozmowa o wybranym zakresie wykładu | CLI i Streamlit | Oczekuje |
 
 Po poprawkach parser Python 3.12 sprawdził dziewięć plików. Próby z danymi syntetycznymi i atrapami potwierdziły walidację JSON, zapis nagrania z CLI do biblioteki i sprzątanie plików roboczych, ponowne użycie indeksu i przebudowę po zmianie skrótu modelu oraz odrzucanie niepoprawnego zakresu i ograniczanie historii czatu.
 
