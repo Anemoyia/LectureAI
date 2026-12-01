@@ -4,10 +4,10 @@ from pathlib import Path
 
 import streamlit as st
 
-from video_processing import extract_audio
-from transcription import load_whisper_model, transcribe_audio
-from transcript_search import load_transcript
-from semantic_search import (
+from lectureai.video_processing import extract_audio
+from lectureai.transcription import load_whisper_model, transcribe_audio
+from lectureai.transcript_search import load_transcript
+from lectureai.semantic_search import (
     embed_query,
     get_or_create_index,
     semantic_search,

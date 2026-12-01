@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from ollama import embed
 
-from transcript_search import load_transcript
+from lectureai.transcript_search import load_transcript
 
 
 EMBED_MODEL = "embeddinggemma"

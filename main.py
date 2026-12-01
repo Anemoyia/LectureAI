@@ -2,14 +2,14 @@ import hashlib
 import re
 from pathlib import Path
 
-from video_processing import extract_audio
-from transcription import transcribe_audio
-from transcript_search import (
+from lectureai.video_processing import extract_audio
+from lectureai.transcription import transcribe_audio
+from lectureai.transcript_search import (
     load_transcript,
     get_segments_in_range,
     format_segments
 )
-from llm import stream_model, MODELS
+from lectureai.llm import stream_model, MODELS
 
 
 def get_file_hash(file_path, chunk_size=1024 * 1024):
