@@ -18,3 +18,7 @@ Analiza slajdów, generowanie notatek i czat w Streamlit wykorzystujący wyniki 
 Testy regresji w katalogu tests/ korzystają z pytest i danych syntetycznych. Manifest aplikacji opisuje zależności bezpośrednie, a requirements-dev.txt dodaje pytest.
 
 1 grudnia 2026 r. uruchomiono 34 testy pytest z danymi syntetycznymi. Wszystkie przeszły. W osobnej próbie lokalny qwen3.5:4b przez stream_model zwrócił oczekiwane TEST. Ollama przesłała 99 porcji w polu thinking i jedną w content. Próba dotyczyła transportu odpowiedzi, a pełny czat o nagraniu w GUI nadal wymaga testu integracyjnego.
+
+Benchmark wyszukiwania obsługuje wspólny zbiór fragmentów dla dopasowania tekstowego i EmbeddingGemma oraz eksport JSON, CSV i PNG. Zobacz docs/experiments/003_automated_retrieval.md.
+
+Benchmark zawiera metryki czasowe, siatkę parametrów i porównanie raportów. Protokół: docs/experiments/004_retrieval_tuning.md.
