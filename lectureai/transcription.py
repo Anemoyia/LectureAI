@@ -1,15 +1,17 @@
 import json
+import logging
+import os
 from lectureai.transcript_search import validate_segments
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from faster_whisper import WhisperModel
 
 
-def load_whisper_model(model_size="small", device="cpu", compute_type="int8"):
+def load_whisper_model(model_size="small", device=None, compute_type=None):
     return WhisperModel(
         model_size,
-        device=device,
-        compute_type=compute_type
+        device=device or os.getenv("LECTUREAI_DEVICE", "cpu"),
+        compute_type=compute_type or os.getenv("LECTUREAI_COMPUTE_TYPE", "int8")
     )
 
 
@@ -23,10 +25,10 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if model is None:
-        print("Ladowanie modelu Whisper...")
+        logging.getLogger(__name__).info("Ladowanie modelu Whisper...")
         model = load_whisper_model()
 
-    print("Rozpoczynam transkrypcje...")
+    logging.getLogger(__name__).info("Rozpoczynam transkrypcje...")
 
     segments, info = model.transcribe(
         str(audio_path),
@@ -48,7 +50,7 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
             })
 
         if progress_callback and total_duration > 0:
-            progress_callback(min(segment.end / total_duration, 1.0))
+            progress_callback(max(0.0, min(segment.end / total_duration, 1.0)))
 
     validate_segments(transcript, output_path.name)
     file = NamedTemporaryFile(
@@ -65,5 +67,5 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
     if progress_callback:
         progress_callback(1.0)
 
-    print("Transkrypcja zakonczona!")
+    logging.getLogger(__name__).info("Transkrypcja zakonczona!")
     return output_path

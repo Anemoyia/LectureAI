@@ -14,3 +14,5 @@ Po poprawkach parser Python 3.12 sprawdził dziewięć plików. Próby z danymi 
 Czysta instalacja, odtwarzanie w przeglądarce, działanie FFmpeg i modeli oraz trafność na polskim słownictwie medycznym wymagają osobnej weryfikacji. Zapisuj wyniki przyszłych prób wraz z wersją środowiska, scenariuszem i rodzajem danych.
 
 Analiza slajdów, generowanie notatek i czat w Streamlit wykorzystujący wyniki wyszukiwania są planowane.
+
+Testy regresji w katalogu tests/ korzystają z pytest i danych syntetycznych. Manifest aplikacji opisuje zależności bezpośrednie, a requirements-dev.txt dodaje pytest.

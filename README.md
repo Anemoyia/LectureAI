@@ -4,7 +4,7 @@ Lokalny asystent do pracy z polskojęzycznymi wykładami medycznymi. Streamlit p
 
 ## Uruchomienie na Windows
 
-Punktem odniesienia jest Python 3.12. Udostępnij `ffmpeg` w `PATH`. Wyszukiwanie semantyczne wymaga działającego Ollama z modelem `embeddinggemma`. Czat CLI wymaga jednego z modeli wymienionych w `lectureai/llm.py`. Przy pierwszym użyciu faster-whisper może pobrać model `small`.
+Punktem odniesienia jest Python 3.12. Udostępnij `ffmpeg` w `PATH`. Wyszukiwanie semantyczne wymaga działającego Ollama z modelem `embeddinggemma`. Czat w CLI i Streamlit wymaga jednego z modeli wymienionych w `lectureai/llm.py`. Przy pierwszym użyciu faster-whisper może pobrać model `small`.
 
 W katalogu repozytorium wykonaj w PowerShell:
 
@@ -20,3 +20,9 @@ Aby użyć CLI, uruchom `.\.venv\Scripts\python.exe main.py`. Program zapisuje l
 - [Stan funkcji i weryfikacja](docs/STATUS.md)
 - [Plan rozwoju](docs/ROADMAP.md)
 - [Instrukcje współpracy](AGENTS.md)
+
+## Testy i duże nagrania
+
+Zależności testowe instaluje polecenie `python -m pip install -r requirements-dev.txt`. Uruchom testy przez `python -m pytest`. Do pomiaru czasu trwania pliku moduł wideo używa ffprobe. Duże MP4 można dodawać przez CLI bez przesyłania nagrania przez przeglądarkę. Limit uploadu Streamlit można ustawić opcją `--server.maxUploadSize` (MB), uwzględniając dostępną pamięć RAM.
+
+Zmienne `LECTUREAI_DEVICE` i `LECTUREAI_COMPUTE_TYPE` sterują faster-whisper. Domyślne wartości to `cpu` i `int8`. Dla zgodnego środowiska CUDA można wybrać `cuda` i `float16`.

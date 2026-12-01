@@ -6,12 +6,12 @@ import numpy as np
 from filelock import FileLock
 from ollama import embed, list as list_models
 
-from lectureai.transcript_search import load_transcript
+from tempfile import TemporaryDirectory
 
 
 EMBED_MODEL = "embeddinggemma"
 
-INDEX_VERSION = 3
+INDEX_VERSION = 4
 MAX_WORDS = 80
 OVERLAP_SEGMENTS = 1
 
@@ -35,7 +35,7 @@ def normalize_vectors(vectors):
     )
 
 
-def get_embeddings(texts, batch_size=32):
+def get_embeddings(texts, batch_size=32, progress=None):
     if batch_size <= 0:
         raise ValueError("batch_size musi byc wieksze od 0")
     
@@ -54,6 +54,8 @@ def get_embeddings(texts, batch_size=32):
             input=batch
         )
         all_embeddings.extend(response.embeddings)
+        if progress:
+            progress(len(all_embeddings) / len(texts))
 
     return np.array(all_embeddings, dtype=np.float32)
 
@@ -81,6 +83,7 @@ def create_chunks(transcript, max_words=80, overlap_segments=1):
 
     chunks = []
     i = 0
+    previous_end = 0
     total = len(clean_segments)
 
     while i < total:
@@ -99,6 +102,10 @@ def create_chunks(transcript, max_words=80, overlap_segments=1):
             word_count += words
             j += 1
 
+        if j <= previous_end:
+            i += 1
+            continue
+        previous_end = j
         chunks.append({
             "start": selected[0]["start"],
             "end": selected[-1]["end"],
@@ -150,6 +157,7 @@ def create_index(
     overlap_segments=OVERLAP_SEGMENTS,
     *,
     model_digest=None,
+    progress=None,
 ):
     model_digest = model_digest or embedding_model_digest()
     output_dir = Path(output_dir)
@@ -170,7 +178,7 @@ def create_index(
     ]
 
     vectors = normalize_vectors(
-        get_embeddings(formatted_texts)
+        get_embeddings(formatted_texts, progress=progress)
     )
 
     metadata = create_metadata(
@@ -184,31 +192,14 @@ def create_index(
 
     metadata_path = output_dir / "metadata.json"
 
-    metadata_path.unlink(missing_ok=True)
-
-    with open(
-        output_dir / "chunks.json",
-        "w",
-        encoding="utf-8"
-    ) as file:
-        json.dump(
-            chunks,
-            file,
-            ensure_ascii=False,
-            indent=4
-        )
-
-    np.save(
-        output_dir / "embeddings.npy",
-        vectors
-    )
-
-    with open(
-        metadata_path,
-        "w",
-        encoding="utf-8"
-    ) as file:
-        json.dump(metadata, file, indent=4)
+    with TemporaryDirectory(dir=output_dir) as temporary:
+        stage = Path(temporary)
+        (stage / "chunks.json").write_text(json.dumps(chunks, ensure_ascii=False), encoding="utf-8")
+        np.save(stage / "embeddings.npy", vectors)
+        (stage / "metadata.json").write_text(json.dumps(metadata), encoding="utf-8")
+        metadata_path.unlink(missing_ok=True)
+        for name in ("chunks.json", "embeddings.npy", "metadata.json"):
+            (stage / name).replace(output_dir / name)
 
     return chunks, vectors
 
@@ -220,22 +211,22 @@ def load_index(index_dir):
     with open(index_dir / "chunks.json", "r", encoding="utf-8") as file:
         chunks = json.load(file)
 
-    vectors = normalize_vectors(np.load(index_dir / "embeddings.npy"))
+    vectors = np.load(index_dir / "embeddings.npy", allow_pickle=False)
 
     return chunks, vectors
 
 
 
-def get_or_create_index(transcript, index_dir, *, model_digest=None):
+def get_or_create_index(transcript, index_dir, *, model_digest=None, max_words=MAX_WORDS, overlap_segments=OVERLAP_SEGMENTS, progress=None):
     index_dir = Path(index_dir)
     index_dir.mkdir(parents=True, exist_ok=True)
-    with FileLock(str(index_dir / "index.lock"), timeout=2):
+    with FileLock(str(index_dir / "index.lock"), timeout=180):
         return _load_or_create_index(
-            transcript, index_dir, model_digest or embedding_model_digest()
+            transcript, index_dir, model_digest or embedding_model_digest(), max_words, overlap_segments, progress
         )
 
 
-def _load_or_create_index(transcript, index_dir, model_digest):
+def _load_or_create_index(transcript, index_dir, model_digest, max_words, overlap_segments, progress):
 
     chunks_path = index_dir / "chunks.json"
     vectors_path = index_dir / "embeddings.npy"
@@ -243,8 +234,8 @@ def _load_or_create_index(transcript, index_dir, model_digest):
 
     expected_metadata = create_metadata(
         transcript,
-        MAX_WORDS,
-        OVERLAP_SEGMENTS,
+        max_words,
+        overlap_segments,
         model_digest,
     )
 
@@ -274,17 +265,29 @@ def _load_or_create_index(transcript, index_dir, model_digest):
         except (OSError, ValueError, EOFError):
             pass
 
-    return create_index(transcript, index_dir, model_digest=model_digest)
+    return create_index(transcript, index_dir, max_words, overlap_segments, model_digest=model_digest, progress=progress)
 
 
 
-def search_transcript(query, transcript, index_dir, *, top_k=3):
-    model_digest = embedding_model_digest()
-    chunks, vectors = get_or_create_index(transcript, index_dir, model_digest=model_digest)
-    query_vector = embed_query(query)
-    if embedding_model_digest() != model_digest:
-        raise RuntimeError("Model embeddingów zmienił się podczas wyszukiwania. Ponów próbę.")
-    return semantic_search(query, chunks, vectors, top_k=top_k, query_vector=query_vector)
+def search_transcript(query, transcript, index_dir, *, top_k=3, load_index=None, load_query=None):
+    """GUI callers can supply revision-aware index and query caches."""
+    digest = embedding_model_digest()
+    if load_index is None:
+        chunks, vectors = get_or_create_index(transcript, index_dir, model_digest=digest)
+    else:
+        chunks, vectors = load_index(digest)
+    if load_query is None:
+        vector = checked_query(query, digest)
+    else:
+        vector = load_query(query, digest)
+    return semantic_search(query, chunks, vectors, top_k=top_k, query_vector=vector)
+
+
+def checked_query(query, digest):
+    vector = embed_query(query)
+    if embedding_model_digest() != digest:
+        raise RuntimeError("Model zmienił się podczas wyszukiwania. Ponów próbę.")
+    return vector
 
 
 def semantic_search(
@@ -295,6 +298,8 @@ def semantic_search(
     threshold=0.35,
     query_vector=None
 ):
+    if not isinstance(top_k, (int, np.integer)) or top_k < 0:
+        raise ValueError("top_k musi być nieujemną liczbą całkowitą.")
     if not chunks or vectors.size == 0:
         return []
 
@@ -304,6 +309,7 @@ def semantic_search(
     if query_vector is None or np.linalg.norm(query_vector) < 1e-12:
         return []
 
+    query_vector = normalize_vectors(query_vector)
     if vectors.ndim != 2 or query_vector.shape != (vectors.shape[1],):
         raise ValueError("Niezgodny wymiar indeksu i zapytania. Odbuduj indeks.")
 

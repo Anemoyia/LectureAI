@@ -10,7 +10,10 @@ from lectureai.transcript_search import format_segments, get_segments_in_range
 
 @lru_cache(maxsize=8)
 def load_tokenizer(path, revision):
-    tokenizer = Tokenizer.from_file(str(path))
+    try:
+        tokenizer = Tokenizer.from_file(str(path))
+    except Exception:
+        return None
     tokenizer.no_truncation()
     tokenizer.no_padding()
     return tokenizer
@@ -22,7 +25,8 @@ def message_size(message, model=None):
         path = Path(__file__).resolve().parents[1] / "models" / folder / "tokenizer.json"
         if path.is_file():
             tokenizer = load_tokenizer(path, path.stat().st_mtime_ns)
-            return len(tokenizer.encode(message["content"], add_special_tokens=False).ids) + 32
+            if tokenizer is not None:
+                return len(tokenizer.encode(message["content"], add_special_tokens=False).ids) + 32
     # Conservative upper estimate when the matching local tokenizer is unavailable.
     return len(message["content"].encode("utf-8")) + 32
 
@@ -55,7 +59,7 @@ def start_conversation(transcript, start, end, model=None):
         }
     ]
 
-    if message_size(messages[0], model) >= CHAT_INPUT_BUDGET:
+    if message_size(messages[0], model) + 128 > CHAT_INPUT_BUDGET:
         raise ValueError("Wybrany fragment jest za długi. Wybierz krótszy przedział.")
 
     return messages
@@ -68,12 +72,22 @@ def stream_answer(messages, question, model):
         raise ValueError("Wpisz pytanie.")
     user_message = {"role": "user", "content": question}
     size = partial(message_size, model=model)
-    if size(messages[0]) + size(user_message) > CHAT_INPUT_BUDGET:
-        raise ValueError("Pytanie i fragment przekraczają budżet kontekstu. Skróć pytanie.")
-
-    pending_messages = [*messages, user_message]
-    while sum(map(size, pending_messages)) > CHAT_INPUT_BUDGET:
-        del pending_messages[1:3]
+    if not messages or messages[0].get("role") != "system" or len(messages) % 2 != 1:
+        raise ValueError("Niepełna historia rozmowy.")
+    if any(m.get("role") != ("user" if i % 2 else "assistant")
+           for i, m in enumerate(messages[1:], 1)):
+        raise ValueError("Nieprawidłowa kolejność wiadomości.")
+    remaining = CHAT_INPUT_BUDGET - size(messages[0]) - size(user_message)
+    if remaining < 0:
+        raise ValueError("Skróć pytanie lub wybierz krótszy fragment.")
+    first = len(messages)
+    while first > 1:
+        cost = size(messages[first - 2]) + size(messages[first - 1])
+        if cost > remaining:
+            break
+        remaining -= cost
+        first -= 2
+    pending_messages = [messages[0], *messages[first:], user_message]
 
     parts = []
     for part in stream_model(pending_messages, model):

@@ -52,3 +52,17 @@ def format_segments(segments):
         f'[{segment["start"]:.1f}–{segment["end"]:.1f}] {segment["text"]}'
         for segment in segments
     )
+
+def format_time(seconds):
+    seconds = int(seconds)
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+
+    if hours > 0:
+        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
+    return f"{minutes:02d}:{secs:02d}"
+
+
+def search_text(transcript, query):
+    needle = query.strip().casefold()
+    return [s for s in transcript if needle and needle in s["text"].casefold()]
