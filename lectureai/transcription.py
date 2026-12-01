@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from faster_whisper import WhisperModel
 
 
@@ -48,17 +49,16 @@ def transcribe_audio(audio_path, output_path, model=None, progress_callback=None
         if progress_callback and total_duration > 0:
             progress_callback(min(segment.end / total_duration, 1.0))
 
-    temp_path = output_path.with_suffix(".json.tmp")
-
-    with open(temp_path, "w", encoding="utf-8") as file:
-        json.dump(
-            transcript,
-            file,
-            ensure_ascii=False,
-            indent=4
-        )
-
-    temp_path.replace(output_path)
+    file = NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=output_path.parent, suffix=".tmp", delete=False
+    )
+    temp_path = Path(file.name)
+    try:
+        with file:
+            json.dump(transcript, file, ensure_ascii=False, indent=4)
+        temp_path.replace(output_path)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
     if progress_callback:
         progress_callback(1.0)
