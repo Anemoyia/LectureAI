@@ -1,3 +1,4 @@
+import logging
 import re
 
 from ollama import chat
@@ -63,6 +64,7 @@ def ask_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OUTPU
         }
     )
 
+    logging.getLogger(__name__).info("Ollama model=%s done_reason=%s", model_name, getattr(response, 'done_reason', None))
     content = response.message.content or ""
     return final_answer(content) if model_name.startswith(("medgemma", "qwen")) else content
 
@@ -79,16 +81,21 @@ def stream_model(messages, model_name, num_ctx=CHAT_CONTEXT, num_predict=CHAT_OU
         }
     )
 
+    def contents():
+        for chunk in stream:
+            if getattr(chunk, "done", False):
+                logging.getLogger(__name__).info("Ollama model=%s done_reason=%s", model_name,
+                                                 getattr(chunk, "done_reason", None))
+            if chunk.message.content:
+                yield chunk.message.content
+
     if model_name.startswith(("medgemma", "qwen")):
         answered = False
-        for part in visible_parts(chunk.message.content or "" for chunk in stream):
+        for part in visible_parts(contents()):
             answered = answered or bool(part.strip())
             yield part
         if not answered:
             raise ValueError("Model nie zwrócił końcowej odpowiedzi.")
         return
 
-    for chunk in stream:
-        content = chunk.message.content
-        if content:
-            yield content
+    yield from contents()
