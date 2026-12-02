@@ -1,0 +1,62 @@
+[
+  {
+    "start": 0,
+    "end": 10,
+    "text": "Biblioteka miejska otwiera czytelnię rano. Czytelnicy rezerwują książki przy stanowisku obok wejścia."
+  },
+  {
+    "start": 10,
+    "end": 20,
+    "text": "Termin zwrotu książki można przedłużyć telefonicznie. Po godzinach działa wrzutnia przy głównych drzwiach."
+  },
+  {
+    "start": 20,
+    "end": 30,
+    "text": "Atlas dyżurów pokazuje godziny pracy pracowników biblioteki. Grafik aktualizuje opiekun czytelni."
+  },
+  {
+    "start": 30,
+    "end": 40,
+    "text": "Szklarnia miejska gromadzi wodę deszczową w zbiorniku. W upalne dni woda służy do podlewania pomidorów."
+  },
+  {
+    "start": 40,
+    "end": 50,
+    "text": "Czujnik wilgotności gleby uruchamia pompę. Technik sprawdza jego wskazania oraz czyści filtr instalacji."
+  },
+  {
+    "start": 50,
+    "end": 60,
+    "text": "Rozsady przenosi się do większych donic po oznaczeniu każdej rośliny etykietą z datą."
+  },
+  {
+    "start": 60,
+    "end": 70,
+    "text": "Orkiestra rozpoczyna próbę od strojenia instrumentów. Skrzypce nadają dźwięk odniesienia pozostałym muzykom."
+  },
+  {
+    "start": 70,
+    "end": 80,
+    "text": "Dyrygent zaznacza zmiany tempa w partyturze. Muzycy powtarzają trudne przejścia w mniejszych grupach."
+  },
+  {
+    "start": 80,
+    "end": 90,
+    "text": "Po koncercie nuty wracają do archiwum. Za katalogowanie materiałów odpowiada bibliotekarz orkiestry."
+  },
+  {
+    "start": 90,
+    "end": 100,
+    "text": "Warsztat rowerowy przyjmuje zgłoszenia przez formularz. Mechanik sprawdza hamulce i ciśnienie w oponach."
+  },
+  {
+    "start": 100,
+    "end": 110,
+    "text": "Po wymianie łańcucha mechanik reguluje przerzutki i wykonuje krótką jazdę próbną."
+  },
+  {
+    "start": 110,
+    "end": 120,
+    "text": "Numer naprawy jest potrzebny podczas odbioru roweru. Klient otrzymuje go na potwierdzeniu zgłoszenia."
+  }
+]

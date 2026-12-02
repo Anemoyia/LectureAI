@@ -27,10 +27,9 @@ def message_size(message, model=None):
             tokenizer = load_tokenizer(path, path.stat().st_mtime_ns)
             if tokenizer is not None:
                 return len(tokenizer.encode(message["content"], add_special_tokens=False).ids) + 32
-    # Conservative upper estimate when the matching local tokenizer is unavailable.
     return len(message["content"].encode("utf-8")) + 32
 
-CHAT_INPUT_BUDGET = CHAT_CONTEXT - CHAT_OUTPUT - 512
+CHAT_INPUT_BUDGET = CHAT_CONTEXT - CHAT_OUTPUT - 256
 
 
 def start_conversation(transcript, start, end, model=None):

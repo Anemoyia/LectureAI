@@ -10,9 +10,9 @@ from faster_whisper import WhisperModel
 logger = logging.getLogger(__name__)
 
 
-def load_whisper_model(model_size="small", device=None, compute_type=None):
+def load_whisper_model(model_size=None, device=None, compute_type=None):
     return WhisperModel(
-        model_size,
+        model_size or os.getenv("LECTUREAI_WHISPER_MODEL", "small"),
         device=device or os.getenv("LECTUREAI_DEVICE", "cpu"),
         compute_type=compute_type or os.getenv("LECTUREAI_COMPUTE_TYPE", "int8")
     )
