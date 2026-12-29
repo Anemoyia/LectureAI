@@ -39,26 +39,39 @@ def extract_audio(video_path, output_path):
     output_path = Path(output_path)
 
     if not video_path.is_file():
-        raise FileNotFoundError(f"Nie znaleziono pliku wideo: {video_path}")
+        raise FileNotFoundError(
+            f"Nie znaleziono pliku wideo: {video_path}"
+        )
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.parent.mkdir(
+        parents=True, exist_ok=True
+    )
+
+    command = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel", "error",
+        "-nostdin",
+        "-y",
+        "-i", str(video_path),
+        "-map", "0:a:0",
+        "-vn",
+        "-ac", "1",
+        "-ar", "16000",
+        "-c:a", "pcm_s16le",
+        str(output_path),
+    ]
 
     try:
         run_tool(
-            [
-                "ffmpeg",
-                "-y",
-                "-i", str(video_path),
-                "-vn",
-                "-ac", "1",
-                "-ar", "16000",
-                "-c:a", "pcm_s16le",
-                str(output_path)
-            ],
+            command,
             capture_output=True,
             text=True,
             check=True
         )
     except subprocess.CalledProcessError as error:
-        details = error.stderr.strip() or str(error)
-        raise RuntimeError(f"Błąd ffmpeg podczas wyodrębniania audio: {details}") from error
+        output_path.unlink(missing_ok=True)
+        details = (error.stderr or "").strip()
+        raise RuntimeError(
+            f"Błąd ekstrakcji audio: {details or error}"
+        ) from error

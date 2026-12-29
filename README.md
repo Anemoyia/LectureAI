@@ -27,6 +27,25 @@ Zależności testowe instaluje polecenie `python -m pip install -r requirements-
 
 Zmienne `LECTUREAI_DEVICE` i `LECTUREAI_COMPUTE_TYPE` sterują faster-whisper. Domyślne wartości to `cpu` i `int8`. Dla zgodnego środowiska CUDA można wybrać `cuda` i `float16`.
 
+## Konfiguracja transkrypcji
+
+`LECTUREAI_WHISPER_MODEL` wybiera model (domyślnie `small`). Pozostałe parametry, takie jak beam size, VAD, prompt i liczba wątków, można podać w pliku JSON wskazanym przez `LECTUREAI_TRANSCRIPTION_CONFIG`:
+
+```json
+{"beam_size": 5, "vad_filter": true, "vad": {"min_silence_duration_ms": 1000}, "cpu_threads": 8}
+```
+
+```powershell
+$env:LECTUREAI_TRANSCRIPTION_CONFIG = "data\transcription.json"
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+Pierwszeństwo: argumenty jawne w kodzie, zmienne `LECTUREAI_WHISPER_MODEL`, `LECTUREAI_DEVICE` i `LECTUREAI_COMPUTE_TYPE`, plik JSON, wartości domyślne. Pola opisuje `lectureai/transcription_config.py`. Po zmianie ustawień uruchom aplikację ponownie.
+
 ## Benchmark wyszukiwania
 
 Uruchom `python -m benchmarks.benchmark_search`. [Protokół i format danych](docs/experiments/003_automated_retrieval.md) opisują przygotowanie pytań i interpretację raportów.
+
+## Benchmark transkrypcji
+
+`python -m benchmarks.benchmark_asr` mierzy WER, CER, rozpoznawanie terminologii i RTF na ręcznie zweryfikowanych próbkach. [Instrukcja przygotowania danych, metodologia i plan eksperymentów](docs/experiments/005_asr_benchmark.md).

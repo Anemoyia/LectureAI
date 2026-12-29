@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "name": "medical_asr_v1",
+  "language": "pl",
+  "samples": [
+    {
+      "id": "sample_001",
+      "audio": "audio/sample_001.wav",
+      "reference": "references/sample_001.txt",
+      "reference_verified": false,
+      "split": "dev",
+      "source": "wyklad_01",
+      "tags": ["medical", "clear_speech"],
+      "medical_terms": [
+        {"text": "nerw błędny", "forms": ["nerw błędny", "nerwu błędnego"], "expected_count": 2}
+      ]
+    },
+    {
+      "id": "silence_001",
+      "audio": "audio/silence_001.wav",
+      "no_speech": true,
+      "reference_verified": false,
+      "split": "dev",
+      "source": "wyklad_01",
+      "tags": ["silence"]
+    }
+  ]
+}

@@ -79,7 +79,7 @@ def test_transcription(tmp_path):
     progress = []
     output = transcription.transcribe_audio(audio, tmp_path / "t.json", model, progress.append)
     assert json.loads(output.read_text(encoding="utf-8"))[0]["text"] == "test"
-    assert progress == [1, 1]
+    assert progress == [transcription.MAX_PROGRESS_BEFORE_SAVE, 1]
 
 
 def test_reasoning_stream_and_sync():
