@@ -22,3 +22,14 @@ Testy regresji w katalogu tests/ korzystają z pytest i danych syntetycznych. Ma
 Benchmark wyszukiwania obsługuje wspólny zbiór fragmentów dla dopasowania tekstowego i EmbeddingGemma oraz eksport JSON, CSV i PNG. Zobacz docs/experiments/003_automated_retrieval.md.
 
 Benchmark zawiera metryki czasowe, siatkę parametrów i porównanie raportów. Protokół: docs/experiments/004_retrieval_tuning.md.
+
+## Transkrypcja i benchmark ASR (29 grudnia 2026 r.)
+
+| Funkcja | Testy z atrapami | Model `small`, dane syntetyczne | Rzeczywiste wykłady |
+|---|---|---|---|
+| Konfiguracja transkrypcji i zapis JSON | Tak | Tak, krótkie MP4 z syntezatora mowy | Nie |
+| Manifest, WER, CER, terminologia | Tak | Tak | Nie |
+| Benchmark, raporty i porównanie | Tak | Tak, CPU INT8, beam 1 i 5, VAD wł. i wył. | Nie |
+| Modele `medium`, `large-v3`, `large-v3-turbo` oraz CUDA | Tylko nazwy i obsługa błędów | Nie | Nie |
+
+Próba syntetyczna potwierdza działanie narzędzi i nie mówi o jakości na wykładach. Do ewaluacji brakuje ręcznie zweryfikowanych referencji. Protokół: docs/experiments/005_asr_benchmark.md.
